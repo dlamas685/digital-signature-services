@@ -1,0 +1,47 @@
+services:
+  storage:
+    image: tomcat:9.0-jdk17
+    container_name: afirma-storage
+    volumes:
+      - ./afirma-signature-storage-1.9.war:/usr/local/tomcat/webapps/afirma-signature-storage.war
+      - ./config/intermediate_config.properties:/opt/autofirma/config/intermediate_config.properties
+      - ./data/tmp:/opt/autofirma/tmp
+    environment:
+      - JAVA_OPTS=-Dclienteafirma.config.path=/opt/autofirma/config
+    restart: unless-stopped
+
+  retriever:
+    image: tomcat:9.0-jdk17
+    container_name: afirma-retriever
+    volumes:
+      - ./afirma-signature-retriever-1.9.war:/usr/local/tomcat/webapps/afirma-signature-retriever.war
+      - ./config/intermediate_config.properties:/opt/autofirma/config/intermediate_config.properties
+      - ./data/tmp:/opt/autofirma/tmp
+    environment:
+      - JAVA_OPTS=-Dclienteafirma.config.path=/opt/autofirma/config
+    restart: unless-stopped
+
+  signer:
+    image: tomcat:9.0-jdk17
+    container_name: afirma-triphase
+    volumes:
+      - ./afirma-server-triphase-signer-2.8.1.war:/usr/local/tomcat/webapps/afirma-server-triphase-signer.war
+      - ./config/tps_config.properties:/opt/autofirma/config/tps_config.properties
+      - ./data/tmp:/opt/autofirma/tmp
+    environment:
+      - JAVA_OPTS=-Xmx1024m -Dclienteafirma.config.path=/opt/autofirma/config
+    restart: unless-stopped
+
+  proxy:
+    image: nginx:alpine
+    container_name: afirma-proxy
+    ports:
+      - "443:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d
+      - ./certs:/etc/nginx/certs
+    depends_on:
+      - storage
+      - retriever
+      - signer
+    restart: unless-stopped
